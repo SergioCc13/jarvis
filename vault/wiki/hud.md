@@ -2,7 +2,7 @@
 title: HUD
 tags: [subsystem, frontend]
 status: active
-updated: 2026-09-01
+updated: 2026-12-26
 summary: Web dashboard (hud/*.html) served statically — orb, chat, voice, status, SSE.
 ---
 
@@ -27,6 +27,12 @@ reflected in the chat panel **and** in the [[orbe]] via `hudCore()`.
 
 `startVoice` records with VAD (auto-stops after silence), `_sendVoice` → `POST /voice`,
 plays the mp3 back. The orb goes to `speaking` while it plays.
+
+## Download everything (phone only)
+
+The ⬇ button in the topbar (`downloadAll`) bundles the `vault/outputs/*.md` reports in
+`EXPORT_FILES` plus the open chat into one `jarvis-<date>.txt`, all client-side: share sheet
+on iOS, direct download elsewhere. Add new reports to `EXPORT_FILES`.
 
 ## Live events
 

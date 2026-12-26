@@ -98,6 +98,8 @@
     color:var(--accent); cursor:pointer;
   }
   .drawer-btn svg{ width:18px; height:18px; display:block; }
+  #download-btn{ width:40px; height:40px; margin-right:0; }
+  #download-btn:disabled{ opacity:.45; }
   .scrim{
     display:none; position:fixed; inset:0; z-index:35;
     background:rgba(0,0,0,.55);
@@ -657,7 +659,12 @@
       </svg>
     </button>
     <div class="brand">JARVIS<span>OS · HUD</span></div>
-    <span class="clock" id="clock" style="margin-left:auto">--:--:--</span>
+    <button class="drawer-btn" id="download-btn" type="button" title="Descargar todo" aria-label="Descargar todo">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M12 4v11M7 10.5l5 5 5-5M5 20h14"/>
+      </svg>
+    </button>
+    <span class="clock" id="clock">--:--:--</span>
   </div>
 
   <!-- ── dashboard ── -->
@@ -1905,6 +1912,59 @@ function initDrawer(){
   document.addEventListener('keydown', e => { if(e.key === 'Escape') set(false); });
 }
 
+/* ── download everything (phone): reports + open chat in one text file ── */
+
+const EXPORT_FILES = [
+  ['Brief', 'brief.md'], ['Plan', 'plan.md'], ['Hábitos', 'habitos.md'],
+  ['Recordatorios', 'recordatorios.md'], ['Inbox', 'inbox.md'], ['Actividad', 'actividad.md'],
+  ['Mercado', 'mercado.md'], ['Seguimiento', 'seguimiento.md'],
+];
+
+async function downloadAll(){
+  const texts = await Promise.all(EXPORT_FILES.map(([, file]) => fetchText(VAULT + file)));
+  const parts = [], missing = [];
+  EXPORT_FILES.forEach(([title], i) => {
+    const text = texts[i]?.trim();
+    if(text) parts.push(`===== ${title} =====\n\n${text}`);
+    else missing.push(title);
+  });
+  const chat = [...document.querySelectorAll('#chat-messages .chat-msg-user, #chat-messages .chat-msg-jarvis')]
+    .map(el => `${el.classList.contains('chat-msg-user') ? 'Tú' : 'Jarvis'}: ${el.innerText.trim() || '[foto]'}`);
+  if(chat.length) parts.push(`===== Chat =====\n\n${chat.join('\n\n')}`);
+  if(!parts.length){ _addMsg('hint', 'No hay nada que descargar todavía'); return; }
+
+  // .txt, not .md: every phone opens it, and the iOS share sheet accepts it.
+  const name = `jarvis-${todayStr()}.txt`;
+  const file = new File([parts.join('\n\n\n') + '\n'], name, {type:'text/plain;charset=utf-8'});
+  // An installed iOS PWA handles <a download> badly, so use the share sheet there.
+  const ios = /iPhone|iPad|iPod/.test(navigator.userAgent);
+  let shared = false;
+  if(ios && navigator.canShare?.({files:[file]})){
+    try{ await navigator.share({files:[file]}); shared = true; }
+    catch(e){ if(e.name === 'AbortError') return; }  // closed by the user
+  }
+  if(!shared){
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file);
+    a.download = name;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+  }
+  _addMsg('hint', `${name} listo` + (missing.length ? ` · sin datos: ${missing.join(', ')}` : ''));
+}
+
+function initDownload(){
+  const btn = document.getElementById('download-btn');
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    try{ await downloadAll(); }
+    catch(e){ _addMsg('error', `Error al descargar: ${e.message}`); }
+    finally{ btn.disabled = false; }
+  });
+}
+
 /* ── keyboard inset: keep the composer above the on-screen keyboard ── */
 
 (function initKeyboardInset(){
@@ -1974,6 +2034,7 @@ function boot(){
   restorePanels();
   initChat();
   initDrawer();
+  initDownload();
   initEvents();
   initClapDetect();
   registerSW();
